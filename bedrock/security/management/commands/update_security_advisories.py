@@ -13,7 +13,7 @@ from django.db.models import Count
 
 from dateutil.parser import parse as parsedate
 
-from bedrock.base.sanitization import sanitize_html
+from bedrock.base.sanitization import sanitize_html, strip_all_tags
 from bedrock.security.models import HallOfFamer, MitreCVE, Product, SecurityAdvisory
 from bedrock.security.utils import (
     FILENAME_RE,
@@ -129,9 +129,9 @@ def add_or_update_advisory(data, html):
     year, order = (int(x) for x in mfsa_id.split("-"))
     kwargs = {
         "id": mfsa_id,
-        "title": data.pop("title"),
+        "title": strip_all_tags(data.pop("title")),
         "impact": data.pop("impact", None) or "",
-        "reporter": data.pop("reporter", None) or "",
+        "reporter": strip_all_tags(data.pop("reporter", None) or ""),
         "year": year,
         "order": order,
         "html": html,

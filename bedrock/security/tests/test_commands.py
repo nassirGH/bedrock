@@ -159,6 +159,90 @@ class TestSanitizeAdvisoryHtml:
         assert "<p>ok</p>" in html
 
 
+class TestSanitizeAdvisoryMetadata:
+    """Verify that advisory metadata fields (title, reporter) are sanitized."""
+
+    def test_title_script_tags_stripped(self):
+        """Script tags in title must be stripped before storage."""
+        data = {
+            "mfsa_id": "2024-99",
+            "title": '<script>alert("xss")</script>Memory safety bugs',
+            "impact": "high",
+            "fixed_in": ["Firefox 99"],
+            "announced": "January 1, 2024",
+        }
+        advisory = update_security_advisories.add_or_update_advisory(data, "<p>safe</p>")
+        assert "<script" not in advisory.title
+        assert "alert" in advisory.title  # text content preserved
+        assert "Memory safety bugs" in advisory.title
+
+    def test_reporter_script_tags_stripped(self):
+        """Script tags in reporter must be stripped before storage."""
+        data = {
+            "mfsa_id": "2024-98",
+            "title": "Safe Title",
+            "reporter": '<img src=x onerror="alert(1)">Alice',
+            "impact": "high",
+            "fixed_in": ["Firefox 99"],
+            "announced": "January 1, 2024",
+        }
+        advisory = update_security_advisories.add_or_update_advisory(data, "<p>safe</p>")
+        assert "<img" not in advisory.reporter
+        assert "onerror" not in advisory.reporter
+        assert "Alice" in advisory.reporter
+
+    def test_title_event_handlers_stripped(self):
+        """Event handler attributes in title must be stripped."""
+        data = {
+            "mfsa_id": "2024-97",
+            "title": '<span onmouseover="alert(1)">Hover me</span>',
+            "impact": "high",
+            "fixed_in": ["Firefox 99"],
+            "announced": "January 1, 2024",
+        }
+        advisory = update_security_advisories.add_or_update_advisory(data, "<p>safe</p>")
+        assert "onmouseover" not in advisory.title
+        assert "Hover me" in advisory.title
+
+    def test_reporter_svg_stripped(self):
+        """SVG tags in reporter must be stripped."""
+        data = {
+            "mfsa_id": "2024-96",
+            "title": "Safe Title",
+            "reporter": '<svg onload="alert(1)">Bob</svg>',
+            "impact": "high",
+            "fixed_in": ["Firefox 99"],
+            "announced": "January 1, 2024",
+        }
+        advisory = update_security_advisories.add_or_update_advisory(data, "<p>safe</p>")
+        assert "<svg" not in advisory.reporter
+        assert "Bob" in advisory.reporter
+
+    def test_plain_text_title_unchanged(self):
+        """Plain text titles must not be altered."""
+        data = {
+            "mfsa_id": "2024-95",
+            "title": "Memory safety bugs fixed in Firefox 99",
+            "impact": "high",
+            "fixed_in": ["Firefox 99"],
+            "announced": "January 1, 2024",
+        }
+        advisory = update_security_advisories.add_or_update_advisory(data, "<p>safe</p>")
+        assert advisory.title == "Memory safety bugs fixed in Firefox 99"
+
+    def test_empty_reporter_handled(self):
+        """Empty or None reporter must not cause errors."""
+        data = {
+            "mfsa_id": "2024-94",
+            "title": "Safe Title",
+            "impact": "high",
+            "fixed_in": ["Firefox 99"],
+            "announced": "January 1, 2024",
+        }
+        advisory = update_security_advisories.add_or_update_advisory(data, "<p>safe</p>")
+        assert advisory.reporter == ""
+
+
 def test_fix_product_name():
     """Should fix SeaMonkey and strip '.0' from names."""
     assert update_security_advisories.fix_product_name("Seamonkey 2.2") == "SeaMonkey 2.2"
