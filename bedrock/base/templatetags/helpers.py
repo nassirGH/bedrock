@@ -16,6 +16,8 @@ from django.utils.text import slugify
 
 import jinja2
 from bs4 import BeautifulSoup
+
+from bedrock.base.sanitization import sanitize_html
 from django_jinja import library
 from markupsafe import Markup
 from wagtail.rich_text import RichText
@@ -186,6 +188,27 @@ def get_locale_options(request, translations):
     return available_locales
 
 
+_RICHTEXT_ALLOWED_TAGS = {
+    "h1", "h2", "h3", "h4", "h5", "h6",
+    "p", "br", "hr",
+    "ul", "ol", "li",
+    "a",
+    "b", "strong", "i", "em", "u", "s", "sub", "sup",
+    "blockquote", "pre", "code",
+    "img",
+    "table", "thead", "tbody", "tfoot", "tr", "th", "td",
+    "div", "span",
+}
+
+_RICHTEXT_ALLOWED_ATTRIBUTES = {
+    "a": ["href", "target", "rel"],
+    "img": ["src", "srcset", "alt", "width", "height"],
+    "h1": ["id"], "h2": ["id"], "h3": ["id"], "h4": ["id"], "h5": ["id"], "h6": ["id"],
+    "ul": ["class"], "ol": ["class"],
+    "td": ["colspan", "rowspan"], "th": ["colspan", "rowspan"],
+}
+
+
 @library.filter
 def add_bedrock_attributes(html):
     soup = BeautifulSoup(html, "html.parser")
@@ -207,7 +230,8 @@ def add_bedrock_attributes(html):
             link["rel"] = "external noopener"
             link["target"] = "_blank"
 
-    return str(soup)
+    # Sanitize HTML to prevent stored XSS from CMS content
+    return sanitize_html(str(soup), _RICHTEXT_ALLOWED_TAGS, _RICHTEXT_ALLOWED_ATTRIBUTES)
 
 
 @library.filter
