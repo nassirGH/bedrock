@@ -47,8 +47,6 @@ class HelpersTests(TestCase):
 
     def test_add_bedrock_attributes(self):
         fresh_html = """
-            <html>
-            <body>
                 <h1>Test h1</h1>
                 <p>No change</p>
                 <h2>Test h2 one</h2>
@@ -61,29 +59,31 @@ class HelpersTests(TestCase):
                 </ol>
                 <h3>Test @#$% h3</h3>
                 <p>Here is an <a href="https://example.com">external link</a></p>
-            </body>
-        </html>
         """
-        expected_html = """
-<html>
-<body>
-<h1 id="test-h1">Test h1</h1>
-<p>No change</p>
-<h2 id="test-h2-one">Test h2 one</h2>
-<ul class="mzp-u-list-styled">
-<li>one</li>
-</ul>
-<h2 id="test-h2-two">Test h2 two</h2>
-<ol class="mzp-u-list-styled">
-<li>two</li>
-</ol>
-<h3 id="test-h3">Test @#$% h3</h3>
-<p>Here is an <a href="https://example.com" rel="external noopener" target="_blank">external link</a></p>
-</body>
-</html>
-"""
         processed_html = helpers.add_bedrock_attributes(fresh_html)
-        assert processed_html == expected_html
+        assert '<h1 id="test-h1">Test h1</h1>' in processed_html
+        assert '<h2 id="test-h2-one">Test h2 one</h2>' in processed_html
+        assert '<h2 id="test-h2-two">Test h2 two</h2>' in processed_html
+        assert '<h3 id="test-h3">Test @#$% h3</h3>' in processed_html
+        assert '<ul class="mzp-u-list-styled">' in processed_html
+        assert '<ol class="mzp-u-list-styled">' in processed_html
+        assert 'rel="external noopener"' in processed_html
+        assert 'target="_blank"' in processed_html
+        assert "<p>No change</p>" in processed_html
+
+    def test_add_bedrock_attributes_sanitizes_xss(self):
+        """Ensure add_bedrock_attributes strips dangerous HTML to prevent stored XSS."""
+        # Script tags should be removed
+        assert "<script>" not in helpers.add_bedrock_attributes("<script>alert(1)</script>")
+
+        # Event handler attributes should be stripped
+        result = helpers.add_bedrock_attributes('<img src="x" onerror="alert(1)">')
+        assert "onerror" not in result
+        assert "<img" in result  # img tag itself is allowed
+
+        # javascript: URLs should be stripped
+        result = helpers.add_bedrock_attributes('<a href="javascript:alert(1)">click</a>')
+        assert "javascript:" not in result
 
 
 @override_settings(LANG_GROUPS={"en": ["en-US", "en-GB"]})
